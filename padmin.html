@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1b1020">
+<title>لوحة إدارة المتجر</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom,0px);--ink:#1b1020;--plum:#2a1633;--gold:#c9a35b;--gold2:#ecd9a8;--cream:#faf4ec;--text:#2a1d2e;--muted:#7d6b7f;--line:#eadfd2;--bad:#b3392f;--ok:#2a8a57}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--text);font-family:"Tajawal","Segoe UI",system-ui,sans-serif;line-height:1.7}
+.wrap{max-width:980px;margin:0 auto;padding:0 14px 40px}
+header{background:linear-gradient(160deg,var(--ink),var(--plum));color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 0 12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.logo{font-family:"Amiri",serif;font-size:1.35rem;color:var(--gold2)}
+.tabs{display:flex;gap:6px;margin:12px 0}
+button,select,input,textarea{font:inherit;color:var(--text)}
+.tab,.btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 16px;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--plum);color:#fff;border-color:var(--plum);font-weight:700}
+.btn.y{background:linear-gradient(135deg,var(--gold2),var(--gold));border:0;font-weight:800;color:#2a1633}.btn.bad{color:var(--bad)}.btn.ok{color:var(--ok)}
+input,select,textarea{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:3px 0}
+input[type=checkbox]{width:auto;margin:0 6px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 10px;font-size:1.05rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:130px}.row>.n{flex:none;min-width:0}
+.muted{color:var(--muted);font-size:.88rem}.err{color:var(--bad)}
+.item{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.item:last-child{border:0}
+.thumb{width:64px;height:64px;border-radius:12px;background:#f1e4dc;display:grid;place-items:center;overflow:hidden;flex:none;font-size:1.6rem}.thumb img{width:100%;height:100%;object-fit:cover}
+.bdg{display:inline-block;padding:2px 12px;border-radius:99px;font-size:.78rem;font-weight:700;background:#efe6dc}.b-out{background:#fbdcd8;color:var(--bad)}.b-ok{background:#dcf2e5;color:var(--ok)}.b-ft{background:var(--gold2);color:#5a4210}
+.login{max-width:420px;margin:8vh auto 0}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.sw{border:2px solid var(--line);border-radius:14px;background:#fff;padding:10px;cursor:pointer;text-align:center}.sw.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,163,91,.3)}.sw i{display:flex;height:34px;border-radius:8px;overflow:hidden;margin-bottom:6px}.sw i b{flex:1}
+.prev{max-width:140px;border-radius:12px;display:block;margin:6px 0}
+#toast{position:fixed;inset-inline:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));background:var(--plum);color:#fff;padding:10px 14px;border-radius:12px;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="toast"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {CFG} from "./firebase-config.js";
+const app0=initializeApp(CFG),auth=getAuth(app0),db=getFirestore(app0),$app=document.getElementById("app");
+let P=[],OR=[],ofl="pending",INFO={},tab="prod",editing=null,q="",reg=false,unsubs=[],imgData=null;
+const cur=()=>INFO.currency||"جنيه",money=n=>Number(n).toLocaleString("en")+" "+cur();
+function h(tag,p={},...c){const e=document.createElement(tag);for(const k in p){const v=p[k];if(v==null||v===false)continue;if(k.startsWith("on"))e[k]=v;else if(k=="value")e.value=v;else e.setAttribute(k,v===true?"":v)}c.flat().forEach(x=>{if(x!=null)e.append(x)});return e}
+const mount=(...n)=>{$app.textContent="";n.forEach(x=>$app.append(x))};
+let tt;const toast=m=>{const e=document.getElementById("toast");e.textContent=m;e.style.display="block";clearTimeout(tt);tt=setTimeout(()=>e.style.display="none",3000)};
+const shrink=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{let max=560,qlt=.72,out;for(let i=0;i<5;i++){const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);out=c.toDataURL("image/jpeg",qlt);if(out.length<180000)break;max*=.8;qlt-=.08}res(out)};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(f)});
+const needsFocus=()=>{const a=document.activeElement;return a&&["INPUT","TEXTAREA","SELECT"].includes(a.tagName)&&$app.contains(a)};
+
+/* ---------- الدخول ---------- */
+function login(mode="in",msg=""){
+  const em=h("input",{type:"email",placeholder:"البريد الإلكتروني",dir:"ltr"}),pw=h("input",{type:"password",placeholder:"كلمة المرور (6 خانات أو أكثر)",dir:"ltr"}),err=h("p",{class:"err"},msg);
+  const go=async()=>{err.textContent="";try{
+    if(mode=="in")await signInWithEmailAndPassword(auth,em.value.trim(),pw.value);
+    else{reg=true;const r=await createUserWithEmailAndPassword(auth,em.value.trim(),pw.value);await setDoc(doc(db,"settings","owner"),{uid:r.user.uid,at:Date.now()});reg=false;boot(r.user)}
+  }catch(e){reg=false;err.textContent=(e.code=="permission-denied"?"تم إنشاء المالك من قبل. سجّل الدخول بدلًا من ذلك.":"تعذّر الدخول، تأكد من البيانات")+" ["+(e.code||"")+"]"}};
+  mount(h("div",{class:"wrap login"},h("div",{class:"card"},h("h2",{},mode=="in"?"دخول صاحب المتجر":"إعداد أول مرة: إنشاء حساب المالك"),em,pw,err,
+    h("button",{class:"btn y",style:"width:100%",onclick:go},mode=="in"?"دخول":"إنشاء الحساب"),
+    h("p",{},h("a",{href:"#",onclick:e=>{e.preventDefault();if(em.value.trim())sendPasswordResetEmail(auth,em.value.trim()).then(()=>toast("أُرسل رابط إعادة التعيين")).catch(()=>toast("تعذّر الإرسال"))}},"نسيت كلمة المرور؟")),
+    h("p",{},h("a",{href:"#",class:"muted",onclick:e=>{e.preventDefault();login(mode=="in"?"up":"in")}},mode=="in"?"أول مرة؟ أنشئ حساب المالك":"لدي حساب")))))}
+onAuthStateChanged(auth,u=>{if(reg)return;if(!u){unsubs.forEach(f=>f());unsubs=[];login();return}boot(u)});
+async function boot(u){
+  try{const o=await getDoc(doc(db,"settings","owner"));if(!o.exists()||o.data().uid!==u.uid)throw 0}
+  catch(e){await signOut(auth);login("in","هذا الحساب ليس حساب مالك المتجر.");return}
+  unsubs.forEach(f=>f());unsubs=[];const on=(qq,fn)=>unsubs.push(onSnapshot(qq,s=>{fn(s);if(!needsFocus())render()},()=>{}));
+  on(collection(db,"products"),s=>P=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0)));
+  on(doc(db,"store","info"),s=>INFO=s.data()||{});
+  on(collection(db,"orders"),s=>OR=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.at||0)-(x.at||0)));render()}
+
+/* ---------- الهيكل ---------- */
+function render(){
+  mount(h("header",{},h("div",{class:"wrap top",style:"padding-bottom:0"},h("span",{class:"logo"},"✦ لوحة "+(INFO.name||"المتجر")),h("span",{},h("a",{href:"./index.html",style:"color:#ecd9a8",target:"_blank"},"عرض المتجر")," · ",h("a",{href:"#",style:"color:#fff",onclick:e=>{e.preventDefault();signOut(auth)}},"خروج")))),
+    h("div",{class:"wrap"},h("div",{class:"tabs"},[["prod","المنتجات ("+P.length+")"],["ord","الطلبات"+(OR.filter(o=>o.status=="pending").length?" ("+OR.filter(o=>o.status=="pending").length+")":"")],["set","إعدادات المتجر"]].map(x=>h("button",{class:"tab"+(tab==x[0]?" on":""),onclick:()=>{tab=x[0];render()}},x[1]))),tab=="prod"?prodPage():tab=="ord"?ordPage():setPage()))}
+
+/* ---------- المنتجات ---------- */
+const CATS=["للرجال","للنساء","للجنسين","عود وبخور","عطور شرقية","مجموعات هدايا"];
+function prodPage(){
+  const p0=(editing&&P.find(x=>x.id==editing))||{};imgData=null;
+  const nm=h("input",{placeholder:"اسم العطر *",value:p0.name||""}),br=h("input",{placeholder:"الماركة (مثال: Dior)",value:p0.brand||""}),ct=h("input",{placeholder:"التصنيف",list:"cats",value:p0.category||""}),
+    dl=h("datalist",{id:"cats"},[...new Set([...CATS,...P.map(x=>x.category).filter(Boolean)])].map(c=>h("option",{value:c}))),sz=h("input",{placeholder:"الحجم (مثال: 100 مل)",value:p0.size||""}),
+    pr=h("input",{type:"number",min:0,step:"any",placeholder:"السعر *",value:p0.price??""}),op=h("input",{type:"number",min:0,step:"any",placeholder:"السعر قبل الخصم (اختياري)",value:p0.oldPrice||""}),
+    ds=h("textarea",{rows:4,placeholder:"وصف العطر: الانطباع، المناسبة، الثبات..."}),nt=h("input",{placeholder:"مكونات العطر (اختياري): برغموت، ياسمين، عنبر…",value:p0.notes||""}),
+    st=h("input",{type:"checkbox"}),ft=h("input",{type:"checkbox"}),pv=h("div",{}),fi=h("input",{type:"file",accept:"image/*"});
+  ds.value=p0.description||"";st.checked=p0.inStock!==false;ft.checked=!!p0.featured;
+  if(p0.image)pv.append(h("img",{class:"prev",src:p0.image,alt:""}));
+  fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{imgData=await shrink(f);pv.textContent="";pv.append(h("img",{class:"prev",src:imgData,alt:""}))}catch(e){toast("تعذّرت قراءة الصورة")}};
+  const save=async()=>{if(!nm.value.trim()||pr.value===""||!(+pr.value>=0)){toast("اكتب اسم العطر والسعر");return}
+    const d={name:nm.value.trim(),brand:br.value.trim(),category:ct.value.trim(),size:sz.value.trim(),price:+pr.value,oldPrice:+op.value||0,description:ds.value.trim(),notes:nt.value.trim(),inStock:st.checked,featured:ft.checked,image:imgData??p0.image??""};
+    try{if(editing)await updateDoc(doc(db,"products",editing),d);else await addDoc(collection(db,"products"),{...d,at:Date.now()});editing=null;imgData=null;toast("تم الحفظ");render()}catch(e){toast("تعذّر الحفظ ["+(e.code||"")+"]")}};
+  const L=P.filter(x=>!q||((x.name||"")+(x.brand||"")).toLowerCase().includes(q.toLowerCase()));
+  return h("div",{},h("div",{class:"card"},h("h2",{},editing?"تعديل العطر":"إضافة عطر جديد"),h("div",{class:"row"},nm,br),h("div",{class:"row"},ct,sz),h("div",{class:"row"},pr,op),dl,ds,nt,
+    h("label",{class:"muted",style:"display:block;margin-top:8px"},"صورة العطر (اختياري)"),fi,pv,
+    h("div",{class:"row",style:"margin:8px 0"},h("label",{class:"n"},st,"متوفر"),h("label",{class:"n"},ft,"عطر مميز (يظهر أولًا)")),
+    h("div",{class:"row"},h("button",{class:"btn y n",onclick:save},editing?"حفظ التعديل":"إضافة العطر"),editing?h("button",{class:"btn n",onclick:()=>{editing=null;render()}},"إلغاء"):null)),
+    h("div",{class:"card"},h("h2",{},"عطوري"),h("input",{placeholder:"بحث…",value:q,oninput(){q=this.value;render();const i=document.querySelector("#sq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},id:"sq"}),
+      L.length?L.map(x=>h("div",{class:"item"},h("div",{class:"thumb"},x.image?h("img",{src:x.image,alt:""}):"🧴"),
+        h("div",{style:"flex:1;min-width:160px"},h("b",{},x.name)," ",x.featured?h("span",{class:"bdg b-ft"},"مميز"):null," ",h("span",{class:"bdg "+(x.inStock===false?"b-out":"b-ok")},x.inStock===false?"نفدت":"متوفر"),
+          h("div",{class:"muted"},[x.brand,x.category,x.size].filter(Boolean).join(" · ")),h("div",{},money(x.price),x.oldPrice>x.price?h("span",{class:"muted",style:"text-decoration:line-through;margin-inline-start:6px"},money(x.oldPrice)):null)),
+        h("div",{class:"row",style:"flex:none"},h("button",{class:"btn n",onclick:()=>{editing=x.id;render();scrollTo(0,0)}},"تعديل"),h("button",{class:"btn n",onclick:()=>updateDoc(doc(db,"products",x.id),{inStock:x.inStock===false})},x.inStock===false?"تحديد كمتوفر":"تحديد كنفدت"),
+          h("button",{class:"btn n bad",onclick:async()=>{if(confirm("حذف «"+x.name+"» نهائيًا؟"))await deleteDoc(doc(db,"products",x.id))}},"حذف")))):h("p",{class:"muted"},"لا توجد منتجات بعد. أضف أول عطر من النموذج أعلاه.")))}
+
+const PM=[["bankak","بنكك","رقم حساب بنكك"],["nile","بنك النيل","رقم حساب بنك النيل"],["mycashi","ماي كاشي","رقم ماي كاشي"],["bravo","محفظة برافو","رقم محفظة برافو"],["cash","دفع نقدي (كاش)",""],["other","طريقة أخرى","رقم الحساب"]];
+/* ---------- الطلبات ---------- */
+const OST={pending:"بانتظار المراجعة",confirmed:"مؤكد",rejected:"مرفوض",done:"تم التسليم"};
+const waN=n=>{let d=String(n||"").replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);else if(d.startsWith("0"))d="249"+d.slice(1);return d};
+function orderRow(o){
+  const box=h("div"),setS=s=>updateDoc(doc(db,"orders",o.id),{status:s}).then(()=>toast("تم التحديث")).catch(()=>toast("تعذّر التحديث"));
+  const msg="السلام عليكم "+o.name+"، بخصوص طلبك رقم "+o.code+".";
+  return h("div",{class:"item",style:"display:block"},
+    h("div",{style:"display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"},h("div",{},h("b",{},o.name)," ",h("span",{class:"bdg "+(o.status=="pending"?"":o.status=="rejected"?"b-out":"b-ok")},OST[o.status]||o.status),
+        h("div",{class:"muted"},new Date(o.at).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"})+" · رمز: "+o.code)),h("b",{},money(o.total))),
+    h("div",{style:"margin:6px 0"},(o.items||[]).map(i=>h("div",{class:"muted"},"• "+i.name+(i.size?" ("+i.size+")":"")+" × "+i.qty+" = "+money(i.price*i.qty)))),
+    h("div",{},"💳 "+o.methodName,o.payerName?h("span",{},"  ·  الاسم على الإيصال: ",h("b",{},o.payerName)):null),
+    o.note?h("div",{class:"muted"},"📝 "+o.note):null,
+    h("div",{},h("a",{href:"tel:"+o.phone,dir:"ltr"},o.phone)," · ",h("a",{href:"https://wa.me/"+waN(o.phone)+"?text="+encodeURIComponent(msg),target:"_blank",rel:"noopener"},"واتساب")),
+    h("div",{class:"row",style:"margin-top:8px"},
+      o.hasReceipt?h("button",{class:"btn n",onclick:()=>{if(box.firstChild){box.textContent="";return}box.textContent="جارٍ التحميل…";getDoc(doc(db,"orderReceipts",o.id)).then(d=>{box.textContent="";box.append(d.exists()?h("img",{src:d.data().image,alt:"الإيصال",style:"max-width:100%;border-radius:12px;margin-top:8px"}):h("p",{class:"muted"},"لا يوجد إيصال مرفوع."))}).catch(()=>{box.textContent="تعذّر تحميل الإيصال"})}},"🧾 عرض الإيصال"):null,
+      o.status!="confirmed"&&o.status!="done"?h("button",{class:"btn n ok",onclick:()=>setS("confirmed")},"تأكيد الدفع"):null,
+      o.status=="confirmed"?h("button",{class:"btn n ok",onclick:()=>setS("done")},"تم التسليم"):null,
+      o.status!="rejected"?h("button",{class:"btn n bad",onclick:()=>setS("rejected")},"رفض"):null,
+      h("button",{class:"btn n bad",onclick:async()=>{if(!confirm("حذف الطلب نهائيًا؟"))return;try{if(o.hasReceipt)await deleteDoc(doc(db,"orderReceipts",o.id)).catch(()=>{});await deleteDoc(doc(db,"orders",o.id))}catch(e){toast("تعذّر الحذف")}}},"حذف")),box)}
+function ordPage(){
+  const cnt=s=>OR.filter(o=>o.status==s).length,L=OR.filter(o=>ofl=="all"||o.status==ofl);
+  return h("div",{},h("div",{class:"tabs"},[["pending","بانتظار ("+cnt("pending")+")"],["confirmed","مؤكدة ("+cnt("confirmed")+")"],["done","مسلّمة ("+cnt("done")+")"],["rejected","مرفوضة ("+cnt("rejected")+")"],["all","الكل"]].map(x=>h("button",{class:"tab"+(ofl==x[0]?" on":""),onclick:()=>{ofl=x[0];render()}},x[1]))),
+    h("div",{class:"card"},L.length?L.map(orderRow):h("p",{class:"muted"},"لا توجد طلبات.")))}
+const THEMES=[["plum","بنفسجي وذهبي","#2a1633","#c9a35b","#faf4ec"],["burgundy","عنابي وبيج","#700711","#c8934f","#f8ece0"],["emerald","أخضر زمردي","#0f4a3c","#c9a35b","#f4f7f2"],["royal","أزرق ملكي","#16295c","#d1a84b","#f4f6fb"],["rose","وردي روز جولد","#8a2a55","#c58a6b","#fdf3f1"],["noir","أسود وذهبي","#1c1b1b","#c9a35b","#f6f2ec"]];
+/* ---------- الإعدادات ---------- */
+function setPage(){
+  const f=(k,ph,d)=>h("input",{placeholder:ph,value:INFO[k]||"",dir:d||null}),nm=f("name","اسم المتجر"),tg=f("tagline","العنوان الرئيسي في الصفحة (مثال: عطر يحكي عنك)"),wa=f("whatsapp","رقم واتساب لاستلام الطلبات (مثال: 0114237664)","ltr"),ph=f("phone","رقم اتصال (اختياري)","ltr"),
+    cu=f("currency","العملة (مثال: جنيه)"),ad=f("address","العنوان"),mp=f("mapUrl","رابط الموقع على خرائط جوجل (اختياري)","ltr"),hr=f("hours","أوقات العمل"),hp=h("textarea",{rows:2,placeholder:"نص قصير تحت العنوان الرئيسي (اختياري)"}),ab=h("textarea",{rows:4,placeholder:"عن المتجر (اختياري)"}),
+    an=h("textarea",{rows:4,placeholder:"كل سطر رسالة تظهر في الشريط العلوي، مثال:\nتوصيل لكل الولايات\nعروض نهاية الأسبوع"}),tr=h("textarea",{rows:5,placeholder:"كل سطر: العنوان | الوصف، مثال:\nمنتجات مضمونة | نضمن لك ما نبيعه"}),
+    ot=f("offerTitle","عنوان العرض (مثال: خصم نهاية الأسبوع)"),oe=h("input",{type:"datetime-local"}),
+    so={instagram:f("instagram","Instagram: اسم الحساب أو الرابط","ltr"),tiktok:f("tiktok","TikTok: اسم الحساب أو الرابط","ltr"),facebook:f("facebook","Facebook: اسم الصفحة أو الرابط","ltr"),snapchat:f("snapchat","Snapchat: اسم الحساب","ltr"),telegram:f("telegram","Telegram: اسم الحساب أو القناة","ltr"),youtube:f("youtube","YouTube: اسم القناة أو الرابط","ltr")};
+  let theme=INFO.theme||"plum";hp.value=INFO.heroText||"";ab.value=INFO.about||"";an.value=INFO.announce||"";tr.value=INFO.trust||"";
+  const e0=Number(INFO.offerEnd);if(e0>0)oe.value=new Date(e0-new Date(e0).getTimezoneOffset()*6e4).toISOString().slice(0,16);
+  const P0=INFO.payments||{},payRows=PM.map(([k,l,ph])=>{const o=P0[k]||{},on=h("input",{type:"checkbox"});on.checked=!!o.on;
+    const nmI=k=="other"?h("input",{placeholder:"اسم الطريقة (مثال: فوري)",value:o.name||""}):null,ac=k=="cash"?null:h("input",{placeholder:ph,value:o.account||"",dir:"ltr",inputmode:"numeric"}),ho=k=="cash"?null:h("input",{placeholder:"اسم صاحب الحساب",value:o.holder||""}),nt=h("input",{placeholder:k=="cash"?"ملاحظة (مثال: الدفع عند الاستلام داخل المدينة)":"ملاحظة للزبون (اختياري)",value:o.note||""});
+    return{k,on,nmI,ac,ho,nt,node:h("div",{class:"card",style:"margin:0 0 8px;padding:10px"},h("label",{style:"display:flex;align-items:center;gap:8px;font-weight:700"},on,l),nmI,h("div",{class:"row"},ac,ho),nt)}}),
+    getPay=()=>{const out={};payRows.forEach(r=>{out[r.k]={on:r.on.checked,account:r.ac?r.ac.value.trim():"",holder:r.ho?r.ho.value.trim():"",note:r.nt.value.trim()};if(r.nmI)out[r.k].name=r.nmI.value.trim()});return out},
+    payCard=h("div",{class:"card"},h("h2",{},"💳 طرق الدفع"),h("p",{class:"muted"},"فعّل الطرق التي تستلم بها المدفوعات واكتب رقم حسابك لكل واحدة. عند الشراء يختار الزبون طريقة، فيظهر له رقم الحساب، ثم يحوّل ويرفع صورة الإيصال مع اسمه. «كاش» بدون رقم حساب."),payRows.map(r=>r.node));
+  const sw=h("div",{class:"sws"},THEMES.map(t=>{const b=h("button",{class:"sw"+(theme==t[0]?" on":""),type:"button",onclick:async()=>{theme=t[0];sw.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x.dataset.k==t[0]));try{await setDoc(doc(db,"store","info"),{theme:t[0]},{merge:true});toast("تم تطبيق الثيم، حدّث صفحة المتجر لرؤيته")}catch(e){toast("تعذّر حفظ الثيم ["+(e.code||"")+"]")}}},h("i",{},h("b",{style:"background:"+t[2]}),h("b",{style:"background:"+t[3]}),h("b",{style:"background:"+t[4]})),t[1]);b.dataset.k=t[0];return b}));
+  return h("div",{},h("div",{class:"card"},h("h2",{},"🎨 ثيم الموقع"),h("p",{class:"muted"},"اختر ألوان الموقع للزبائن، ثم اضغط «حفظ كل الإعدادات». يتغير الموقع عندهم مباشرة بدون رفع أي ملف."),sw),payCard,h("div",{class:"card"},h("h2",{},"بيانات المتجر"),nm,tg,hp,h("div",{class:"row"},wa,ph),cu,ad,mp,h("p",{class:"muted"},"للحصول على الرابط: افتح موقع متجرك في تطبيق خرائط جوجل، واضغط «مشاركة» ثم «نسخ الرابط»."),hr,ab),
+    h("div",{class:"card"},h("h2",{},"⏳ عرض بعدّاد تنازلي"),h("p",{class:"muted"},"يظهر في الصفحة عدّاد (أيام وساعات ودقائق) حتى وقت انتهاء العرض، ويختفي تلقائيًا بعد انتهائه. اترك التاريخ فارغًا لإلغاء العرض."),ot,h("label",{class:"muted",style:"display:block;margin-top:6px"},"ينتهي العرض في:"),oe),
+    h("div",{class:"card"},h("h2",{},"📢 شريط الإعلانات"),h("p",{class:"muted"},"يظهر أعلى الصفحة ويتبدّل بين الرسائل. ويضيف الموقع تلقائيًا رسالة «وصل حديثًا» (لأول 14 يومًا من إضافة العطر) ورسالة «خصومات تصل إلى …%» عند وجود عطور عليها خصم (يظهر الخصم لما تكتب «السعر قبل الخصم» أعلى من السعر)، ورسالة العرض أعلاه."),an),
+    h("div",{class:"card"},h("h2",{},"🤝 كلمات الثقة بالمنتجات"),h("p",{class:"muted"},"تظهر في قسم «لماذا نحن». اكتب ما هو صحيح فعلًا عن منتجاتك وخدمتك فقط (مثل الضمان أو الأصالة إن كنت تستطيع إثباتها)، فالزبون يعتمد عليها. وإن تركتها فارغة تظهر عبارات عامة."),tr),
+    h("div",{class:"card"},h("h2",{},"📱 حسابات التواصل الاجتماعي"),h("p",{class:"muted"},"اكتب اسم الحساب فقط (مثل basmati.web) أو الرابط الكامل. اترك فارغًا ما لا تستخدمه."),h("div",{class:"row"},so.instagram,so.tiktok),h("div",{class:"row"},so.facebook,so.snapchat),h("div",{class:"row"},so.telegram,so.youtube)),
+    h("button",{class:"btn y",style:"margin:4px 0 10px;width:100%",onclick:async()=>{const d={name:nm.value.trim(),tagline:tg.value.trim(),heroText:hp.value.trim(),whatsapp:wa.value.trim(),phone:ph.value.trim(),currency:cu.value.trim()||"جنيه",address:ad.value.trim(),mapUrl:mp.value.trim(),hours:hr.value.trim(),about:ab.value.trim(),announce:an.value.trim(),trust:tr.value.trim(),offerTitle:ot.value.trim(),offerEnd:oe.value?new Date(oe.value).getTime():0,theme,payments:getPay()};for(const k in so)d[k]=so[k].value.trim();
+      if(d.mapUrl&&!/^https?:\/\//i.test(d.mapUrl)){toast("رابط الخريطة يجب أن يبدأ بـ https://");return}
+      if(d.offerEnd&&d.offerEnd<=Date.now()){if(d.offerEnd!==Number(INFO.offerEnd)){toast("وقت انتهاء العرض يجب أن يكون في المستقبل");return}d.offerEnd=0}
+      for(const k in d.payments){const p=d.payments[k];if(p.on&&k!="cash"&&!p.account){toast("اكتب رقم الحساب لكل طريقة دفع مفعّلة");return}}
+      try{await setDoc(doc(db,"store","info"),d);toast("تم الحفظ")}catch(e){toast("تعذّر الحفظ")}}},"حفظ كل الإعدادات"))}
+</script>
+</body>
+</html>
